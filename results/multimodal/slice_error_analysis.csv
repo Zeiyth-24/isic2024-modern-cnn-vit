@@ -1,0 +1,21 @@
+subgroup_col,slice,n_samples,n_positives,pauc_80,auroc
+sex,Unknown,11517,10,0.1963,0.993
+sex,female,123996,109,0.1682,0.9592
+sex,male,265546,274,0.1785,0.974
+age_group,40-59,160924,115,0.1776,0.9723
+age_group,60-79,179631,226,0.1742,0.9688
+age_group,80+,29943,39,0.1889,0.9832
+age_group,<40,27763,10,0.1715,0.9587
+age_group,Unknown,2798,3,,
+anatom_site_general,Unknown,5756,0,,
+anatom_site_general,anterior torso,87770,82,0.1746,0.968
+anatom_site_general,head/neck,12046,78,0.1442,0.9256
+anatom_site_general,lower extremity,103028,73,0.1799,0.975
+anatom_site_general,posterior torso,121902,103,0.1746,0.9697
+anatom_site_general,upper extremity,70557,57,0.1725,0.9681
+size_quartile,"(0.999, 2.84]",100918,118,0.1889,0.9871
+size_quartile,"(2.84, 3.37]",100204,16,0.1287,0.9234
+size_quartile,"(3.37, 4.38]",100646,37,0.153,0.9363
+size_quartile,"(4.38, 28.4]",99291,222,0.1635,0.95
+tbp_tile_type,3D: XP,285903,197,0.17,0.9623
+tbp_tile_type,3D: white,115156,196,0.1817,0.9775

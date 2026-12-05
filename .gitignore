@@ -1,0 +1,14 @@
+.DS_Store
+kaggle.json
+.env
+*.pt
+*.pth
+*.ckpt
+*.parquet
+*.hdf5
+*.h5
+*.zip
+checkpoints/
+splits/*.csv
+__pycache__/
+.ipynb_checkpoints/
