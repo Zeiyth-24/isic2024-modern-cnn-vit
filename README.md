@@ -2,7 +2,7 @@
 
 An end-to-end medical computer vision and multimodal tabular-vision pipeline built on the **ISIC 2024 SLICE-3D dataset** (**401,059 skin lesion crops + 3D-TBP clinical metadata**, extreme class imbalance at **0.098% prevalence** / 393 malignant cases). Covers controlled architectural ablations, full 5-fold patient-grouped Vision OOF with 8× Dihedral TTA, multimodal patient-relative **"Ugly Duckling"** GBDT stacking, SHAP/Grad-CAM interpretability, OOF isotonic probability calibration, and a zero-server browser **ONNX + Live CAM** web application.
 
-**Live Browser Demo (ONNX Web Runtime + Live CAM):** [https://dermatriage-isic24.netlify.app](https://dermatriage-isic24.netlify.app)
+**Live Browser Demo (ONNX Web Runtime + Pixel Review):** [https://dermatriage.vercel.app](https://dermatriage.vercel.app)
 
 ---
 
@@ -78,7 +78,7 @@ Dermatologists rarely diagnose a lesion in isolation; they compare it against th
 
 ## Zero-Server Browser Web App (ONNX Web Runtime + Live CAM)
 
-The `web/` directory ships a static Progressive Web App deployed at **[dermatriage-isic24.netlify.app](https://dermatriage-isic24.netlify.app)**:
+The `web/` directory ships a static Progressive Web App deployed at **[dermatriage.vercel.app](https://dermatriage.vercel.app)**:
 - Runs **`mobilenetv4_conv_small` (`9.5 MB` ONNX)** completely client-side via ONNX Runtime Web (zero backend GPU cost; user images never leave the browser).
 - Applies **Prior-Odds Recalibration** (`train_prior = 0.0323` -> `true_prior = 0.00098`) and renders live **Class Activation Maps (CAM)** directly over cropped skin lesions.
 
