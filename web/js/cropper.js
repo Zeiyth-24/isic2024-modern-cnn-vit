@@ -1,172 +1,112 @@
-export class SquareCropper {
-  constructor(canvas, onChange) {
-    this.canvas = canvas;
-    this.ctx = canvas.getContext("2d");
-    this.onChange = onChange;
-    this.image = null;
-    this.zoom = 1.0;
-    this.offsetX = 0;
-    this.offsetY = 0;
-    this.isDragging = false;
-    this.lastPointerX = 0;
-    this.lastPointerY = 0;
-
-    this._bindEvents();
-    this.drawPlaceholder();
-  }
-
-  _bindEvents() {
-    this.canvas.addEventListener("pointerdown", (e) => {
-      if (!this.image) return;
-      this.isDragging = true;
-      this.lastPointerX = e.clientX;
-      this.lastPointerY = e.clientY;
-      this.canvas.setPointerCapture(e.pointerId);
-    });
-
-    this.canvas.addEventListener("pointermove", (e) => {
-      if (!this.isDragging || !this.image) return;
-      const dx = e.clientX - this.lastPointerX;
-      const dy = e.clientY - this.lastPointerY;
-      this.lastPointerX = e.clientX;
-      this.lastPointerY = e.clientY;
-      this.offsetX += dx;
-      this.offsetY += dy;
-      this._clampOffsets();
-      this.render();
-    });
-
-    const endDrag = () => {
-      this.isDragging = false;
-    };
-    this.canvas.addEventListener("pointerup", endDrag);
-    this.canvas.addEventListener("pointercancel", endDrag);
-
-    this.canvas.addEventListener("keydown", (e) => {
-      if (!this.image) return;
-      const step = 8;
-      if (e.key === "ArrowLeft") this.offsetX -= step;
-      else if (e.key === "ArrowRight") this.offsetX += step;
-      else if (e.key === "ArrowUp") this.offsetY -= step;
-      else if (e.key === "ArrowDown") this.offsetY += step;
-      else return;
-      e.preventDefault();
-      this._clampOffsets();
-      this.render();
-    });
-  }
-
-  setImage(img) {
-    this.image = img;
-    this.zoom = 1.0;
-    this.offsetX = 0;
-    this.offsetY = 0;
-    this.render();
-    if (this.onChange) this.onChange();
-  }
-
-  setZoom(zoomVal) {
-    this.zoom = Math.max(1.0, Math.min(3.5, zoomVal));
-    this._clampOffsets();
-    this.render();
-  }
-
-  reset() {
-    this.zoom = 1.0;
-    this.offsetX = 0;
-    this.offsetY = 0;
-    this.render();
-  }
-
-  hasImage() {
-    return Boolean(this.image);
-  }
-
-  _getDrawGeometry(targetSize) {
-    const scaleBase = Math.max(
-      targetSize / this.image.naturalWidth,
-      targetSize / this.image.naturalHeight
-    );
-    const scale = scaleBase * this.zoom;
-    const drawW = this.image.naturalWidth * scale;
-    const drawH = this.image.naturalHeight * scale;
-    const ratio = targetSize / this.canvas.width;
-    const dx = (targetSize - drawW) / 2 + this.offsetX * ratio;
-    const dy = (targetSize - drawH) / 2 + this.offsetY * ratio;
-    return { dx, dy, drawW, drawH };
-  }
-
-  _clampOffsets() {
-    if (!this.image) return;
-    const size = this.canvas.width;
-    const scaleBase = Math.max(
-      size / this.image.naturalWidth,
-      size / this.image.naturalHeight
-    );
-    const scale = scaleBase * this.zoom;
-    const drawW = this.image.naturalWidth * scale;
-    const drawH = this.image.naturalHeight * scale;
-    const maxX = Math.max(0, (drawW - size) / 2);
-    const maxY = Math.max(0, (drawH - size) / 2);
-    this.offsetX = Math.max(-maxX, Math.min(maxX, this.offsetX));
-    this.offsetY = Math.max(-maxY, Math.min(maxY, this.offsetY));
-  }
-
-  drawPlaceholder() {
-    const w = this.canvas.width;
-    const h = this.canvas.height;
-    this.ctx.fillStyle = "#ECEAE3";
-    this.ctx.fillRect(0, 0, w, h);
-    this.ctx.strokeStyle = "#6B7278";
-    this.ctx.lineWidth = 1.5;
-    this.ctx.setLineDash([6, 6]);
-    this.ctx.strokeRect(24, 24, w - 48, h - 48);
-    this.ctx.setLineDash([]);
-    this.ctx.fillStyle = "#4A5056";
-    this.ctx.font = "600 14px sans-serif";
-    this.ctx.textAlign = "center";
-    this.ctx.fillText("Unggah foto bintik kulit", w / 2, h / 2 - 6);
-    this.ctx.font = "12px sans-serif";
-    this.ctx.fillText("lalu geser & zoom pas ke lesi", w / 2, h / 2 + 16);
-  }
-
-  render() {
-    if (!this.image) {
-      this.drawPlaceholder();
-      return;
+(() => {
+  "use strict";
+  const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+  class SquareCropper {
+    constructor(canvas, onChange) {
+      this.canvas = canvas;
+      this.ctx = canvas.getContext("2d");
+      this.onChange = onChange;
+      this.image = null;
+      this.drag = null;
+      this.state = {zoom:1,x:0,y:0};
+      canvas.addEventListener("pointerdown", e => {
+        if (!this.image || e.button !== 0 || this.drag) return;
+        canvas.setPointerCapture(e.pointerId);
+        this.drag = {id:e.pointerId,x:e.clientX,y:e.clientY};
+      });
+      canvas.addEventListener("pointermove", e => {
+        if (e.pointerId !== this.drag?.id) return;
+        const size = Math.min(this.canvas.clientWidth,this.canvas.clientHeight) || 1;
+        this.move((e.clientX-this.drag.x)/size,(e.clientY-this.drag.y)/size);
+        this.drag.x=e.clientX;
+        this.drag.y=e.clientY;
+      });
+      for (const event of ["pointercancel","lostpointercapture","pointerup"]) {
+        canvas.addEventListener(event,e => { if (e.pointerId===this.drag?.id) this.drag=null; });
+      }
+      const directions = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+      canvas.addEventListener("keydown",e => {
+        if (!this.image) return;
+        const d=directions[e.key];
+        if (d) {
+          const increment=e.shiftKey ? .05 : .01;
+          this.move(d[0]*increment,d[1]*increment);
+        } else if (["-","+","="].includes(e.key)) this.setZoom(this.state.zoom+(e.key==="-"?-.1:.1));
+        else return;
+        e.preventDefault();
+      });
     }
-    const size = this.canvas.width;
-    this.ctx.clearRect(0, 0, size, size);
-    const { dx, dy, drawW, drawH } = this._getDrawGeometry(size);
-    this.ctx.drawImage(this.image, dx, dy, drawW, drawH);
-
-    // Subtle framing reticle to guide lesion centering
-    this.ctx.strokeStyle = "rgba(255, 255, 255, 0.78)";
-    this.ctx.lineWidth = 1.5;
-    this.ctx.strokeRect(size * 0.12, size * 0.12, size * 0.76, size * 0.76);
+    setImage(image,state={zoom:1,x:0,y:0}) {
+      this.image=image; this.drag=null; this.state={...state}; this.draw();
+    }
+    move(x,y) { this.change({...this.state,x:this.state.x+x,y:this.state.y+y}); }
+    reset() { this.change({zoom:1,x:0,y:0}); }
+    setZoom(raw) {
+      const zoom=clamp(Math.round(raw*10)/10,1,3.5);
+      const ratio=zoom/this.state.zoom;
+      this.change({zoom,x:this.state.x*ratio,y:this.state.y*ratio});
+    }
+    change(next) {
+      if (!this.image) return;
+      const w=this.image.naturalWidth,h=this.image.naturalHeight;
+      const base=next.zoom/Math.min(w,h);
+      const mX=(w*base-1)/2,mY=(h*base-1)/2;
+      next.x=clamp(next.x,-mX,mX); next.y=clamp(next.y,-mY,mY);
+      if (["x","y","zoom"].every(k=>Math.abs(this.state[k]-next[k])<1e-8)) return;
+      this.state=next;this.draw();this.onChange?.(next);
+    }
+    draw() {
+      this.ctx.clearRect(0,0,this.canvas.width,this.canvas.height);
+      if (this.image) drawSquare(this.image,this.state,this.canvas);
+    }
+    exportCroppedCanvas(size=224) { return square(this.image,this.state,size); }
   }
-
-  exportCroppedCanvas(outputSize = 224) {
-    const outCanvas = document.createElement("canvas");
-    outCanvas.width = outputSize;
-    outCanvas.height = outputSize;
-    const outCtx = outCanvas.getContext("2d");
-    const { dx, dy, drawW, drawH } = this._getDrawGeometry(outputSize);
-    outCtx.drawImage(this.image, dx, dy, drawW, drawH);
-    return outCanvas;
+  function drawSquare(image,state,canvas) {
+    const {zoom=1,x=0,y=0}=state || {};
+    const src=Math.min(image.naturalWidth,image.naturalHeight)/zoom;
+    const cx=(image.naturalWidth-src)/2-x*src,cy=(image.naturalHeight-src)/2-y*src;
+    canvas.getContext("2d").drawImage(image,cx,cy,src,src,0,0,canvas.width,canvas.height);
   }
-}
-
-export function createCenterSquareCanvas(img, outputSize = 224) {
-  const canvas = document.createElement("canvas");
-  canvas.width = outputSize;
-  canvas.height = outputSize;
-  const ctx = canvas.getContext("2d");
-  const scale = Math.max(outputSize / img.naturalWidth, outputSize / img.naturalHeight);
-  const drawW = img.naturalWidth * scale;
-  const drawH = img.naturalHeight * scale;
-  const dx = (outputSize - drawW) / 2;
-  const dy = (outputSize - drawH) / 2;
-  ctx.drawImage(img, dx, dy, drawW, drawH);
-  return canvas;
-}
+  function square(image,state,size=224) {
+    const c=document.createElement("canvas");c.width=c.height=size;
+    drawSquare(image,state,c);return c;
+  }
+  function quality(canvas,resolution) {
+    const {width:w,height:h}=canvas;
+    const {data}=canvas.getContext("2d").getImageData(0,0,w,h);
+    let dark=0,bright=0,clear=0,edges=0,peak=0,flat=0;
+    const tones=new Set(),luma=new Float32Array(w*h);
+    for(let i=0;i<w*h;i++) {
+      const j=i*4,r=data[j],g=data[j+1],b=data[j+2];
+      const light=.2126*r+.7152*g+.0722*b;
+      luma[i]=light;
+      if(i>w && i%w && luma[i]===luma[i-1] && luma[i]===luma[i-w]) flat++;
+      if(light<18) dark++;
+      if(light>244) bright++;
+      if(data[j+3]<240) clear++;
+      if(tones.size<512) tones.add((r<<16)|(g<<8)|b);
+    }
+    for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++) {
+      const i=y*w+x;
+      const v=luma[i]*4-luma[i-1]-luma[i+1]-luma[i-w]-luma[i+w];
+      edges+=v*v;peak=Math.max(peak,Math.abs(v));
+    }
+    const n=w*h;
+    const fail=message=>({blocked:true,message,warn:true});
+    if (resolution<96) return fail("Resolusi potongan terlalu kecil. Kurangi zoom atau ganti foto.");
+    if (clear/n>.03) return fail("Ada bagian transparan. Gunakan foto tanpa latar transparan.");
+    if (tones.size<200 || peak<2 || flat/n>.89) return fail("Detail warna sangat terbatas. Gunakan foto asli tanpa ilustrasi.");
+    if (dark/n>.84 || bright/n>.84) return fail("Sebagian besar foto terlalu gelap atau terang. Ambil ulang.");
+    const warnings=[];
+    if(resolution<224) warnings.push("resolusi rendah");
+    if(dark/n>.35||bright/n>.25) warnings.push("pencahayaan tidak merata");
+    if(edges/n<12) warnings.push("kemungkinan buram");
+    return warnings.length ? {warn:true,message:"Periksa kembali, "+warnings.join(", ")+"."}
+      : {warn:false,message:"Periksa fokus, tepi lesi, dan cahaya."};
+  }
+  function review(image,state) {
+    const canvas=square(image,state);
+    return {canvas,quality:quality(canvas,Math.min(image.naturalWidth,image.naturalHeight)/(state?.zoom||1))};
+  }
+  Object.assign(window.Derma,{SquareCropper,square,quality,review});
+})();

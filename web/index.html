@@ -1,261 +1,215 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#0F6A6E" />
-  <meta name="description" content="Workbench skrining lesi kulit ISIC 2024 berbasis Modern CNN, ViT, Grad-CAM, dan Ugly Duckling Sign." />
-  <title>ISIC 2024 — Workbench Skrining Lesi Kulit</title>
-  <link rel="icon" href="./icons/favicon.svg" type="image/svg+xml" />
-  <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="Ruang tinjau foto lesi dan perbandingan gambar untuk penelitian ISIC 2024.">
+  <title>DermaTriage · Pemeriksaan lesi</title>
+  <link rel="icon" href="./icons/favicon.svg">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-  <a class="skip-link" href="#mainContent">Lewati ke konten utama</a>
-
-  <header class="site-header">
-    <div class="container">
-      <div class="header-top">
-        <div>
-          <h1 class="brand-title">ISIC 2024 — Workbench Skrining Lesi Kulit</h1>
-          <p class="brand-subtitle">Modern CNN, Transfer Learning, ViT, Grad-CAM, &amp; Perbandingan Ugly Duckling di Browser</p>
-        </div>
-        <div class="engine-status" id="engineStatus" data-mode="preview" aria-live="polite">
-          <span class="status-dot" aria-hidden="true"></span>
-          <span id="engineStatusText">Memeriksa model ONNX...</span>
-        </div>
-      </div>
-
-      <nav class="tablist" role="tablist" aria-label="Menu utama workbench">
-        <button class="tab-btn" id="tabSingle" role="tab" aria-selected="true" aria-controls="panelSingle" tabindex="0" type="button">
-          Pemeriksaan Tunggal
-        </button>
-        <button class="tab-btn" id="tabDuckling" role="tab" aria-selected="false" aria-controls="panelDuckling" tabindex="-1" type="button">
-          Bandingkan Ugly Duckling
-        </button>
-        <button class="tab-btn" id="tabWorkflow" role="tab" aria-selected="false" aria-controls="panelWorkflow" tabindex="-1" type="button">
-          Alur Kerja &amp; Slide GIF
-        </button>
+  <a href="#main" class="skip">Lewati navigasi</a>
+  <header class="header">
+    <div class="frame topbar">
+      <div class="brand"><img src="./icons/favicon.svg" width="33" height="33" alt="">Derma<span>Triage</span></div>
+      <nav aria-label="Ruang kerja">
+        <button data-page="single" aria-current="page"><i data-icon="ScanLine"></i>Pemeriksaan</button>
+        <button data-page="multi"><i data-icon="Images"></i>Bandingkan<span class="wide"> lesi</span></button>
+        <button data-page="time"><i data-icon="CalendarRange"></i>Perkembangan</button>
       </nav>
+      <button class="text info-link" id="about"><i data-icon="Info"></i>Tentang model</button>
     </div>
   </header>
-
-  <div class="disclaimer-bar">
-    <div class="container">
-      <strong>Catatan Riset &amp; Edukasi:</strong> Aplikasi ini dibuat untuk demonstrasi akademik proyek Deep Learning ISIC 2024 dan bukan alat diagnosis medis resmi pengganti dokter spesialis kulit.
-    </div>
-  </div>
-
-  <main id="mainContent" class="main-content">
-    <div class="container">
-      <div class="mode-notice" id="modeNotice" data-mode="preview" role="status">
-        Memeriksa ketersediaan bobot <code>web/models/isic2024_vision.onnx</code>...
+  <main class="frame" id="main">
+    <noscript>Aktifkan JavaScript untuk membuka ruang pemeriksaan.</noscript>
+    <div class="main-head">
+      <div class="heading">
+        <h1 id="heading" tabindex="-1">Pemeriksaan lesi</h1>
+        <div class="session"><span id="caseID" title="ID acak untuk sesi ini"></span><span id="caseDate"></span></div>
       </div>
-
-      <!-- TAB 1: PEMERIKSAAN TUNGGAL -->
-      <section id="panelSingle" class="tab-panel" role="tabpanel" aria-labelledby="tabSingle">
-        <div class="workbench-grid">
-          <div class="panel-card">
-            <h2 class="panel-heading">1. Unggah &amp; Bingkai Lesi Kulit</h2>
-            <p class="panel-desc">
-              Ambil foto dari Google atau kamera HP, lalu geser &amp; perbesar agar lesi berada pas di tengah kotak (menyerupai format crop ISIC 2024).
-            </p>
-
-            <div class="upload-actions">
-              <input id="singleFileInput" class="sr-only" type="file" accept="image/*" />
-              <input id="cameraFileInput" class="sr-only" type="file" accept="image/*" capture="environment" />
-              <button id="uploadBtn" class="btn btn-secondary" type="button">Pilih Foto (Galeri / Google)</button>
-              <button id="cameraBtn" class="btn btn-secondary" type="button">Ambil dari Kamera</button>
-            </div>
-
-            <div class="crop-stage-wrap">
-              <canvas
-                id="cropCanvas"
-                class="crop-canvas"
-                width="300"
-                height="300"
-                tabindex="0"
-                aria-label="Area pemotongan foto lesi kulit. Gunakan mouse, sentuh, atau tombol panah keyboard untuk menggeser."
-              ></canvas>
-              <div class="crop-controls">
-                <label for="zoomSlider">Perbesaran:</label>
-                <input id="zoomSlider" type="range" min="1.0" max="3.5" step="0.1" value="1.0" />
-                <span id="zoomValueLabel" class="mono">1.0x</span>
-                <button id="resetCropBtn" class="btn btn-secondary" type="button">Reset Crop</button>
-              </div>
-            </div>
-
-            <fieldset class="context-fieldset">
-              <legend>Konteks Klinis Opsional (Untuk Catatan Ringkasan)</legend>
-              <div class="field-grid">
-                <div class="field-group">
-                  <label for="ageInput">Usia (tahun)</label>
-                  <input id="ageInput" type="number" min="1" max="110" placeholder="Mis. 45" />
-                </div>
-                <div class="field-group">
-                  <label for="siteInput">Lokasi Tubuh</label>
-                  <select id="siteInput">
-                    <option value="">Tidak diisi</option>
-                    <option value="Torso">Torso / Punggung</option>
-                    <option value="Head/Neck">Kepala / Leher</option>
-                    <option value="Upper Extremity">Lengan / Tangan</option>
-                    <option value="Lower Extremity">Kaki / Tungkai</option>
-                  </select>
-                </div>
-                <div class="field-group">
-                  <label for="diameterInput">Diameter (mm)</label>
-                  <input id="diameterInput" type="number" min="0.5" max="80" step="0.5" placeholder="Mis. 6.0" />
-                </div>
-              </div>
-            </fieldset>
-
-            <button id="analyzeBtn" class="btn btn-primary" type="button" disabled>
-              Analisis Lesi
-            </button>
-          </div>
-
-          <div class="panel-card">
-            <h2 class="panel-heading">2. Hasil Skrining &amp; Peta Fokus (CAM)</h2>
-            <p class="panel-desc">
-              Menampilkan skor risiko terkalibrasi, latensi eksekusi di perangkat, overlay peta fokus, dan fitur morfologi piksel.
-            </p>
-
-            <div id="emptyResultState" class="empty-state">
-              <strong>Belum ada analisis yang dijalankan</strong>
-              Unggah foto bintik kulit di panel sebelah kiri, atur posisi kotak crop agar fokus ke lesi, lalu tekan tombol "Analisis Lesi".
-            </div>
-
-            <div id="resultView" hidden>
-              <div class="result-header">
-                <div>
-                  <div id="riskScoreValue" class="risk-score-mono">0.00%</div>
-                  <div id="engineMetaLine" class="meta-line">-</div>
-                </div>
-                <div id="riskBadge" class="risk-badge" data-level="low">-</div>
-              </div>
-
-              <div class="cam-grid">
-                <figure class="cam-figure">
-                  <canvas id="origCropPreview" width="224" height="224"></canvas>
-                  <figcaption>Input Crop (224x224)</figcaption>
-                </figure>
-                <figure class="cam-figure">
-                  <canvas id="camOverlayCanvas" width="224" height="224"></canvas>
-                  <figcaption>Peta Fokus (CAM / Saliency)</figcaption>
-                </figure>
-              </div>
-
-              <div class="crop-controls">
-                <label for="camOpacitySlider">Transparansi Overlay Peta Fokus:</label>
-                <input id="camOpacitySlider" type="range" min="0" max="100" step="5" value="55" />
-                <span id="camOpacityLabel" class="mono">55%</span>
-              </div>
-
-              <table class="metrics-table">
-                <thead>
-                  <tr>
-                    <th>Indikator Citra</th>
-                    <th>Nilai</th>
-                    <th>Makna Singkat</th>
-                  </tr>
-                </thead>
-                <tbody id="featureBreakdownBody"></tbody>
-              </table>
-
-              <button id="downloadReportBtn" class="btn btn-secondary" type="button">
-                Unduh Ringkasan PNG
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- TAB 2: BANDINGKAN UGLY DUCKLING -->
-      <section id="panelDuckling" class="tab-panel" role="tabpanel" aria-labelledby="tabDuckling" hidden>
-        <div class="panel-card">
-          <h2 class="panel-heading">Perbandingan Multi-Lesi "Ugly Duckling Sign"</h2>
-          <p class="panel-desc">
-            Unggah 2 hingga 6 foto bintik kulit dari orang yang sama. Sistem menghitung seberapa menyimpang tiap lesi dibanding rata-rata lesi lainnya (Patient Z-Score &amp; Persentil).
-          </p>
-
-          <div class="upload-actions">
-            <input id="ducklingFileInput" class="sr-only" type="file" accept="image/*" multiple />
-            <button id="ducklingUploadBtn" class="btn btn-secondary" type="button">Tambah Foto Bintik (2-6 Foto)</button>
-            <button id="ducklingCompareBtn" class="btn btn-primary" type="button" disabled>Bandingkan Semua Bintik</button>
-            <button id="ducklingClearBtn" class="btn btn-secondary" type="button" disabled>Bersihkan Daftar</button>
-          </div>
-
-          <div id="ducklingPreviewGrid" class="duckling-grid"></div>
-
-          <div id="ducklingResultArea">
-            <div class="empty-state">
-              <strong>Belum ada perbandingan dijalankan</strong>
-              Unggah minimal 2 foto bintik kulit dari tubuh yang sama, lalu klik "Bandingkan Semua Bintik" untuk menghitung Z-Score Ugly Duckling.
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- TAB 3: ALUR KERJA & SLIDE GIF -->
-      <section id="panelWorkflow" class="tab-panel" role="tabpanel" aria-labelledby="tabWorkflow" hidden>
-        <div class="workflow-gallery">
-          <article class="workflow-card">
-            <h2 class="panel-heading">Workflow Ringkas: Visual To-The-Point untuk Slide</h2>
-            <p class="panel-desc">
-              Versi visual minim teks (input foto lesi -&gt; 3 arsitektur AI -&gt; outlier Ugly Duckling -&gt; Grad-CAM &amp; skor risiko), optimal untuk langsung ditempel ke slide presentasi.
-            </p>
-            <img src="./assets/workflows/workflow_isic2024_visual_concise.gif" alt="Animasi visual ringkas alur deteksi kanker kulit ISIC 2024 dari foto lesi hingga Grad-CAM" loading="lazy" />
-            <div class="workflow-actions">
-              <span class="meta-line">Format Slide: GIF 1280x720 (juga tersedia versi WebP)</span>
-              <a class="btn btn-primary" href="./assets/workflows/workflow_isic2024_visual_concise.gif" download="workflow_isic2024_visual_concise.gif">
-                Unduh GIF Versi Visual Ringkas
-              </a>
-            </div>
-          </article>
-
-          <article class="workflow-card">
-            <h2 class="panel-heading">Workflow Detail 1: Pipeline End-to-End ISIC 2024 (401.059 Gambar)</h2>
-            <p class="panel-desc">
-              Animasi ringan (GIF ~146 KB) yang merangkum perjalanan data dari split bebas bocor per pasien, 3-family Vision OOF + 8x TTA, hingga Multimodal Ugly Duckling GBDT dan Audit Klinis.
-            </p>
-            <img src="./assets/workflows/workflow_isic2024_end2end.gif" alt="Animasi alur kerja end-to-end ISIC 2024 dari pemisahan data per pasien hingga audit klinis" loading="lazy" />
-            <div class="workflow-actions">
-              <span class="meta-line">Format Slide: GIF 1280x720 (ringan untuk PowerPoint / Canva / Google Slides)</span>
-              <a class="btn btn-primary" href="./assets/workflows/workflow_isic2024_end2end.gif" download="workflow_isic2024_end2end.gif">
-                Unduh GIF End-to-End
-              </a>
-            </div>
-          </article>
-
-          <article class="workflow-card">
-            <h2 class="panel-heading">Workflow 2: Transfer Learning 2-Tahap &amp; Fokus CNN vs ViT</h2>
-            <p class="panel-desc">
-              Animasi perbandingan protokol fine-tuning 2-tahap (Linear Probe -&gt; Differential LR) dan cara kerja spasial kernel lokal CNN vs patch self-attention ViT.
-            </p>
-            <img src="./assets/workflows/workflow_tl_cnn_vs_vit.gif" alt="Animasi transfer learning 2-tahap serta perbandingan fokus lokal CNN vs fokus global ViT" loading="lazy" />
-            <div class="workflow-actions">
-              <span class="meta-line">Format Slide: GIF 1280x720 (juga tersedia versi WebP di folder web/assets/workflows/)</span>
-              <a class="btn btn-primary" href="./assets/workflows/workflow_tl_cnn_vs_vit.gif" download="workflow_tl_cnn_vs_vit.gif">
-                Unduh GIF Transfer Learning &amp; ViT
-              </a>
-            </div>
-          </article>
-
-          <article class="workflow-card">
-            <h2 class="panel-heading">Cara Mengaktifkan Model Neural Terlatih (ONNX) di Website Ini</h2>
-            <p class="panel-desc">
-              Setelah menjalankan Notebook 01 atau 02 di Colab, ekspor bobot <code>.pt</code> menjadi file ONNX ringan (~15 MB untuk MobileNetV4) lalu deploy ulang folder <code>web/</code> secara gratis ke Netlify atau Vercel:
-            </p>
-            <pre class="code-block">python3 scripts/export_to_onnx.py --checkpoint checkpoints/B3_mobilenetv4_conv_s_best.pt</pre>
-          </article>
-        </div>
-      </section>
+      <button class="btn" id="newCase"><i data-icon="Plus"></i><span class="wide">Pemeriksaan baru</span><span class="narrow">Sesi baru</span></button>
     </div>
+    <div id="systemAlert" hidden class="notice warning" role="status">
+      <i data-icon="CircleAlert"></i><span>Model gagal dimuat. Foto masih bisa ditinjau tanpa skor.</span><button class="text retry">Coba lagi</button>
+    </div>
+    <div id="openHelp" class="notice warning" hidden>Buka versi satu file DermaTriage.html atau jalankan folder web melalui server lokal untuk memuat model.</div>
+    <section id="single" class="workspace" aria-label="Pemeriksaan satu lesi">
+      <article class="panel viewer">
+        <div class="panel-head">
+          <h2><i data-icon="Scan"></i>Foto lesi</h2>
+          <button class="text" id="guide"><i data-icon="CircleHelp"></i>Panduan foto</button>
+        </div>
+        <div id="drop" class="drop">
+          <div class="empty-upload" id="emptyUpload">
+            <svg class="photo-art" viewBox="0 0 124 95" fill="none" aria-hidden="true">
+              <path d="M19 22h-7m3.5-3.5v7m93 34h8m-4-4v8M96 8h5m-2.5-2.5v5" stroke="#82b7b6" stroke-width="1.6" stroke-linecap="round"/>
+              <g transform="rotate(-12 55 47)"><rect x="22" y="15" width="67" height="63" rx="10" fill="#d6eeeb" stroke="#82b7b6" stroke-width="1.7"/></g>
+              <g transform="rotate(7 67 47)"><rect x="35" y="18" width="66" height="62" rx="10" fill="#fff" stroke="#267c79" stroke-width="2"/>
+              <path d="M45 37v-6q0-3 3-3h6m28 0h6q3 0 3 3v6M45 60v6q0 3 3 3h6m28 0h6q3 0 3-3v-6" stroke="#308681" stroke-width="2" stroke-linecap="round"/>
+              <path d="M54 46c-1-6 5-11 11-9 6 1 8-4 13 2 4 4 1 7 3 11 2 7-6 13-13 11-3-1-5 2-10-1-6-3-3-7-4-14Z" fill="#b6ded9"/>
+              <path d="M60 46c1-6 6-4 9-5 5-2 9 5 7 9-4 4-1 7-9 6-6 0-10-5-7-10Z" fill="#43948d"/></g>
+            </svg>
+            <h3><span class="wide">Tarik foto lesi ke sini</span><span class="narrow">Pilih foto lesi</span></h3>
+            <p>JPG, PNG, atau WebP hingga 20 MB</p>
+            <div class="actions center">
+              <button id="uploadBtn" class="btn primary"><i data-icon="Upload"></i>Pilih foto</button>
+              <button id="cameraBtn" class="btn"><i data-icon="Camera"></i>Kamera</button>
+            </div>
+            <small class="paste-tip">atau tempel foto dengan <kbd id="pasteKeys">⌘ V</kbd></small>
+          </div>
+          <div class="stage" id="stage" hidden>
+            <div class="view-actions">
+              <div class="seg" aria-label="Tampilan foto">
+                <button data-view="crop" aria-pressed="true">Bingkai</button><button data-view="whole" aria-pressed="false">Foto utuh</button><button data-view="map" aria-pressed="false" hidden>Kontras</button>
+              </div>
+              <button class="icon-btn" id="enlarge" title="Perbesar foto" aria-label="Perbesar foto"><i data-icon="Maximize2"></i></button>
+            </div>
+            <div class="photo-frame" id="photoFrame" title="Geser atau gunakan tombol panah untuk mengatur posisi">
+              <canvas id="cropCanvas" width="768" height="768" tabindex="0" aria-label="Bingkai yang dianalisis. Geser foto atau gunakan tombol panah untuk mengatur posisi."></canvas>
+              <img id="wholeImage" src="./icons/favicon.svg" alt="Foto utuh sebelum dipotong" hidden>
+              <canvas id="contrastMap" width="224" height="224" aria-label="Peta kontras piksel, bukan aktivasi model" hidden></canvas>
+            </div>
+            <div id="editor" class="tools"></div>
+          </div>
+          <div class="drag-hint" hidden>Lepaskan untuk memilih foto</div>
+        </div>
+        <div class="viewer-foot">
+          <div class="empty-hint" id="photoHint"><i data-icon="Focus"></i>Pastikan lesi terlihat utuh, fokus, dan terang.</div>
+          <div id="photoActions" hidden>
+            <div class="quality" id="quality" role="status"></div>
+            <label class="confirm"><input id="confirm" type="checkbox" autocomplete="off">Saya sudah memeriksa foto dan bingkai lesi.</label>
+          </div>
+          <div class="actions end" id="analysisActions" hidden>
+            <button id="replace" class="btn"><i data-icon="ImagePlus"></i>Ganti foto</button>
+            <button class="btn primary" id="analyzeBtn" disabled><i data-icon="ScanSearch"></i><span>Analisis lesi</span></button>
+          </div>
+        </div>
+        <div id="singleMessage" role="alert" class="notice warning" hidden></div>
+      </article>
+      <aside class="panel summary" aria-label="Hasil dan catatan">
+        <div class="result-section">
+          <div class="panel-head">
+            <h2 tabindex="-1" id="resultHeading"><i data-icon="Activity"></i>Hasil analisis</h2>
+            <span class="status" data-state="loading" role="status"><span class="dot"></span><span class="state-text">Memuat model</span></span>
+          </div>
+          <div id="resultArea" aria-live="polite" aria-atomic="true">
+            <div class="empty-result" id="emptyResult">
+              <div class="empty-icon"><i data-icon="ScanSearch"></i></div>
+              <div><h3>Belum ada hasil</h3><p>Pilih foto dan atur bingkai untuk memulai.</p></div>
+            </div>
+            <div id="result" hidden>
+              <div class="score-line"><div><span id="scoreLabel">Skor model</span><strong id="score"></strong></div><canvas id="analyzedImage" width="224" height="224" aria-label="Bingkai yang telah dianalisis"></canvas></div>
+              <p class="explain" id="scoreNote"></p>
+              <div class="result-actions">
+                <button class="text" id="showDetail"><i data-icon="SlidersHorizontal"></i>Detail analisis</button>
+                <button class="text" id="useInGroup"><i data-icon="Images"></i>Bandingkan lesi</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <form id="notes" autocomplete="off">
+          <div class="panel-head">
+            <h2><i data-icon="ClipboardList"></i>Catatan pemeriksaan</h2>
+            <small>Opsional</small>
+          </div>
+          <div class="field-grid">
+            <label>Usia<span class="unit"><input id="age" type="number" min="0" max="120" step="1" placeholder="—" inputmode="numeric"><span>th</span></span></label>
+            <label>Lokasi tubuh<select id="site">
+              <option value="">Pilih lokasi</option><option>Kepala / leher</option><option>Dada / perut</option><option>Punggung</option><option>Lengan / tangan</option><option>Kaki / tungkai</option><option>Lainnya</option>
+            </select></label>
+            <label>Diameter<span class="unit"><input id="diameter" type="number" min="0.1" max="500" step="0.1" placeholder="—" inputmode="decimal"><span>mm</span></span></label>
+          </div>
+          <label class="note-label">Catatan dokter<textarea id="note" rows="3" maxlength="360" placeholder="Tulis pengamatan tanpa identitas pasien…"></textarea></label>
+          <p class="form-hint">Catatan hanya masuk ke laporan dan tidak memengaruhi skor.</p>
+        </form>
+        <div class="download-row">
+          <button class="btn export" id="pdfBtn" disabled><i data-icon="FileDown"></i>Unduh PDF</button>
+          <button class="btn" id="pngBtn" disabled><i data-icon="FileImage"></i>PNG</button>
+        </div>
+        <p id="saveMsg" role="alert" class="notice warning" hidden></p>
+      </aside>
+    </section>
+    <section id="multi" class="panel secondary" hidden aria-label="Bandingkan lesi satu pasien">
+      <div class="panel-head">
+        <h2><i data-icon="Images"></i>Lesi dari satu pasien <span class="counter" id="count">0 / 6</span></h2>
+        <button class="text" id="clearMulti" hidden><i data-icon="Trash2"></i>Kosongkan</button>
+      </div>
+      <p>Gunakan 2–6 foto lesi berbeda dari pasien yang sama. Atur bingkai setiap foto sebelum membandingkan.</p>
+      <div class="gallery" id="gallery"></div>
+      <div class="notice warning" role="alert" id="multiMsg" hidden></div>
+      <p id="multiHelp" class="form-hint" hidden>Foto pemeriksaan sudah ditambahkan. Pilih lesi lain dari pasien yang sama.</p>
+      <div class="multi-foot" id="multiFoot" hidden>
+        <label class="confirm"><input type="checkbox" id="sameCase" autocomplete="off">Semua foto berasal dari satu pasien dan sudah saya periksa.</label>
+        <button id="compareBtn" class="btn primary" disabled><i data-icon="ArrowLeftRight"></i><span>Bandingkan lesi</span></button>
+      </div>
+      <div role="status" id="comparison" hidden class="notice"></div>
+      <button class="text" id="statistics" hidden><i data-icon="SlidersHorizontal"></i>Statistik perbandingan<i data-icon="ChevronRight"></i></button>
+    </section>
+    <section id="time" class="panel secondary" hidden aria-label="Perkembangan lesi yang sama">
+      <div class="panel-head"><h2><i data-icon="CalendarRange"></i>Lesi yang sama pada dua waktu</h2><button id="clearTime" class="text" hidden><i data-icon="Trash2"></i>Kosongkan</button></div>
+      <p>Bandingkan secara visual dengan sudut, jarak, dan pencahayaan serupa. Ukuran di layar tidak menunjukkan perubahan diameter sebenarnya.</p>
+      <div class="time-grid" id="timeGrid"></div>
+      <div class="notice warning" role="alert" hidden id="timeMsg"></div>
+    </section>
+    <footer><span><i data-icon="LockKeyhole"></i>Foto diproses di perangkat ini</span><span><i data-icon="FlaskConical"></i>Prototipe riset ISIC 2024 · Tidak untuk diagnosis</span></footer>
   </main>
-
-  <script type="module" src="./js/app.js"></script>
+  <input id="file" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+  <input id="camera" type="file" accept="image/*" capture="environment" hidden>
+  <input id="batch" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+  <input id="timeFile" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+  <dialog id="modal" aria-labelledby="dialogTitle">
+    <div class="modal-head">
+      <h2 id="dialogTitle"></h2><button class="icon-btn" id="close" aria-label="Tutup"><i data-icon="X"></i></button>
+    </div>
+    <div class="modal-body" id="dialogBody"></div>
+  </dialog>
+  <template id="guideContent">
+    <div class="guide-list">
+      <div><i data-icon="Focus"></i><div><h3>Pastikan fokus</h3><p>Periksa detail lesi pada foto asli. Ambil ulang jika kabur atau tertutup benda lain.</p></div></div>
+      <div><i data-icon="Sun"></i><div><h3>Gunakan cahaya merata</h3><p>Hindari bayangan kuat, pantulan, dan filter yang mengubah warna.</p></div></div>
+      <div><i data-icon="Crop"></i><div><h3>Bingkai satu lesi</h3><p>Sertakan seluruh tepi lesi dan sedikit kulit di sekitarnya. Geser foto untuk mengatur posisi.</p></div></div>
+      <div><i data-icon="LockKeyhole"></i><div><h3>Jaga privasi</h3><p>Gunakan foto tanpa identitas yang diizinkan untuk riset. Isi sesi hilang saat dimuat ulang. Laporan yang diunduh tetap ada di perangkat.</p></div></div>
+    </div>
+    <p class="notice">Pemeriksaan otomatis hanya menilai ciri piksel. Sistem tidak memastikan bahwa foto berisi lesi atau sesuai dengan data penelitian.</p>
+  </template>
+  <template id="modelContent">
+    <div class="model-info">
+      <div class="model-top"><h3>DermaTriage · ISIC 2024</h3><span class="status"><span class="dot"></span><span class="state-text"></span></span></div>
+      <p>Prototipe penelitian untuk mempelajari skor citra lesi kulit. Jangan gunakan hasilnya untuk diagnosis, rujukan, atau penentuan terapi.</p>
+      <h3>Yang dianalisis</h3><p>Model web menggunakan satu potongan foto 224 × 224 piksel. Usia, lokasi, diameter, dan catatan hanya digunakan untuk dokumentasi.</p>
+      <h3>Cara membaca skor</h3><p>Skor 0–1 merupakan keluaran model yang disesuaikan dengan proporsi kelas pada data ISIC. Angka ini tidak menunjukkan peluang kanker individu. Data SLICE-3D berupa potongan foto tubuh 3D. Kinerja pada foto ponsel belum dipastikan.</p>
+      <h3>Perbandingan dan peta kontras</h3><p>Perbandingan hanya mengurutkan skor foto dalam sesi. Peta kontras memperlihatkan perbedaan warna dan tepi piksel. Warna tidak menandakan jaringan ganas atau alasan keputusan model.</p>
+      <details><summary>Implementasi model web</summary>
+        <p id="runtimeDetail"></p>
+        <p>CAM dinonaktifkan. Peta fitur model berisi 960 kanal, sedangkan lapisan klasifikasi mempunyai 1.280 bobot setelah proyeksi. Mengalikan keduanya secara langsung tidak menghasilkan CAM yang sesuai.</p>
+        <p>ONNX Runtime Web dimuat melalui jsDelivr. Foto diproses di browser dan tidak dikirim ke layanan tersebut. Saat model tidak tersedia, hanya tinjauan visual dan indikator piksel yang tersedia.</p>
+      </details>
+      <details><summary>Diagram penelitian dan bahan presentasi</summary>
+        <p>Diagram ini menjelaskan eksperimen lengkap, termasuk metode yang tidak digunakan di aplikasi web.</p>
+        <label class="diagram-choice">Pratinjau diagram
+          <select id="diagramSelect">
+            <option value="">Pilih diagram</option>
+            <option value="0">Alur ringkas</option>
+            <option value="1">Alur lengkap</option>
+            <option value="2">CNN dan ViT</option>
+          </select>
+        </label>
+        <div id="diagramView" hidden></div>
+        <div class="diagrams">
+          <a class="btn" href="./assets/workflows/workflow_isic2024_visual_concise.gif" download="ISIC-ringkas.gif"><i data-icon="Download"></i>Alur ringkas · GIF</a>
+          <a class="btn" href="./assets/workflows/workflow_isic2024_end2end.gif" download="ISIC-lengkap.gif"><i data-icon="Download"></i>Alur lengkap · GIF</a>
+          <a class="btn" href="./assets/workflows/workflow_tl_cnn_vs_vit.gif" download="ISIC-CNN-ViT.gif"><i data-icon="Download"></i>CNN dan ViT · GIF</a>
+        </div>
+      </details>
+    </div>
+  </template>
+  <script src="./js/icons.js"></script>
+  <script src="./js/cropper.js"></script>
+  <script src="./js/inference.js"></script>
+  <script src="./js/report.js"></script>
+  <script src="./js/app.js"></script>
 </body>
 </html>

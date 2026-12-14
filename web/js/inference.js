@@ -1,12 +1,10 @@
-const ORT_ESM_CDN = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.mjs";
-
-let cachedRuntime = null;
-
+(() => {
+"use strict";
 function sigmoid(x) {
   return 1.0 / (1.0 + Math.exp(-x));
 }
 
-export function recalibratePriorOdds(prob, trainPrior, truePrior) {
+function recalibratePriorOdds(prob, trainPrior, truePrior) {
   const eps = 1e-6;
   const p = Math.max(eps, Math.min(1.0 - eps, prob));
   const modelOdds = p / (1.0 - p);
@@ -16,32 +14,41 @@ export function recalibratePriorOdds(prob, trainPrior, truePrior) {
   return adjOdds / (1.0 + adjOdds);
 }
 
-export async function probeOnnxModel() {
-  try {
-    const metaResp = await fetch("./models/model_meta.json", { cache: "no-store" });
-    if (!metaResp.ok) {
-      return { mode: "preview", meta: null, session: null, ort: null };
-    }
-    const meta = await metaResp.json();
-    const onnxHead = await fetch("./models/isic2024_vision.onnx", { method: "HEAD", cache: "no-store" });
-    if (!onnxHead.ok) {
-      return { mode: "preview", meta, session: null, ort: null };
-    }
 
-    const ort = await import(ORT_ESM_CDN);
-    ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
-    const session = await ort.InferenceSession.create("./models/isic2024_vision.onnx", {
-      executionProviders: ["wasm"]
+const cdn = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
+async function loadModel() {
+  let meta, model;
+  if(location.protocol==="file:" && !window.DermaEmbedded) {
+    await new Promise((resolve,reject)=>{
+      const file=document.createElement("script");
+      file.src="./models/local-bundle.js";
+      file.onload=resolve;
+      file.onerror=()=>{
+        document.getElementById("openHelp").hidden=false;
+        reject(new Error("Paket lokal tidak ditemukan"));
+      };
+      document.head.append(file);
     });
-    cachedRuntime = { mode: "onnx", meta, session, ort };
-    return cachedRuntime;
-  } catch (err) {
-    console.warn("ONNX runtime fallback to ABCD preview mode:", err);
-    return { mode: "preview", meta: null, session: null, ort: null };
   }
+  if (window.DermaEmbedded) {
+    meta = window.DermaEmbedded.meta;
+    const raw = atob(window.DermaEmbedded.weights);
+    model = new Uint8Array(raw.length);
+    for (let i=0;i<raw.length;i++) model[i]=raw.charCodeAt(i);
+  } else {
+    const response = await fetch("./models/model_meta.json",{cache:"no-cache"});
+    if (!response.ok) throw new Error("Metadata model tidak tersedia");
+    meta = await response.json();
+    model = "./models/isic2024_vision.onnx";
+  }
+  if (meta.input_size?.join(",")!=="3,224,224" || !(meta.train_prior>0 && meta.train_prior<1 && meta.true_prior>0 && meta.true_prior<1)) throw new Error("Metadata model tidak sesuai");
+  const ort = await import(cdn+"ort.min.mjs");
+  ort.env.wasm.wasmPaths = cdn;
+  ort.env.wasm.numThreads = 1;
+  const session = await ort.InferenceSession.create(model, {executionProviders:["wasm"]});
+  return {meta,session,ort};
 }
-
-export function analyzeLesionPreview(canvas) {
+function pixelSummary(canvas) {
   const t0 = performance.now();
   const w = canvas.width;
   const h = canvas.height;
@@ -155,18 +162,10 @@ export function analyzeLesionPreview(canvas) {
   }
 
   const borderIrregularity = Math.min(1.0, (edgeSum / (w * h * 0.42)) * 2.4);
-  const rawIndex =
-    0.35 * Math.min(1.0, colorContrast * 1.9) +
-    0.25 * asymmetryScore +
-    0.25 * borderIrregularity +
-    0.15 * Math.min(1.0, lumaDelta * 2.5);
-
   const latencyMs = performance.now() - t0;
 
   return {
-    engineLabel: "Mode Preview Citra ABCD (Non-Neural)",
-    score: rawIndex,
-    rawScore: rawIndex,
+    engineLabel: "Indikator piksel",
     latencyMs,
     heatmap,
     heatmapWidth: w,
@@ -180,11 +179,9 @@ export function analyzeLesionPreview(canvas) {
   };
 }
 
-export async function runVisionInference(canvas, runtime = cachedRuntime) {
-  if (!runtime || runtime.mode !== "onnx" || !runtime.session) {
-    return analyzeLesionPreview(canvas);
-  }
 
+async function infer(canvas,runtime) {
+  if (!runtime?.session) throw new Error("Model belum tersedia");
   const t0 = performance.now();
   const { meta, session, ort } = runtime;
   const [, height, width] = meta.input_size;
@@ -214,46 +211,13 @@ export async function runVisionInference(canvas, runtime = cachedRuntime) {
   const rawProb = sigmoid(logit);
   const calibratedProb = recalibratePriorOdds(rawProb, meta.train_prior, meta.true_prior);
 
-  // Compute exact weighted Class Activation Map from spatial feature_map (1, C, fH, fW)
-  const featTensor = outputs.feature_map;
-  const [, channels, fH, fW] = featTensor.dims;
-  const featData = featTensor.data;
-  const weights = meta.cam_weights || [];
-  const cam = new Float32Array(fH * fW);
 
-  let maxCam = 1e-8;
-  for (let y = 0; y < fH; y += 1) {
-    for (let x = 0; x < fW; x += 1) {
-      let acc = 0;
-      for (let c = 0; c < channels; c += 1) {
-        const wVal = c < weights.length ? weights[c] : 1.0 / channels;
-        acc += wVal * featData[c * fH * fW + y * fW + x];
-      }
-      const reluVal = Math.max(0, acc);
-      cam[y * fW + x] = reluVal;
-      if (reluVal > maxCam) maxCam = reluVal;
-    }
-  }
-  for (let i = 0; i < cam.length; i += 1) {
-    cam[i] /= maxCam;
-  }
-
-  const abcd = analyzeLesionPreview(canvas);
-  const latencyMs = performance.now() - t0;
-
-  return {
-    engineLabel: `ONNX Web (${meta.run_name || meta.model_name})`,
-    score: calibratedProb,
-    rawScore: rawProb,
-    latencyMs,
-    heatmap: cam,
-    heatmapWidth: fW,
-    heatmapHeight: fH,
-    features: abcd.features
-  };
+  if(!Number.isFinite(logit) || !Number.isFinite(calibratedProb)) throw new Error("Skor tidak tersedia");
+  // The exported 960-channel feature map is not the input to this 1280-channel classifier.
+  // Never label the independent edge/colour visualization as a model explanation.
+  return {score:calibratedProb,latencyMs:performance.now()-t0,model:meta.run_name||meta.model_name};
 }
-
-export function renderHeatmapOverlay(targetCanvas, baseCanvas, heatmap, hmW, hmH, opacity = 0.52) {
+function renderHeatmapOverlay(targetCanvas, baseCanvas, heatmap, hmW, hmH, opacity = 0.52) {
   const outW = targetCanvas.width;
   const outH = targetCanvas.height;
   const ctx = targetCanvas.getContext("2d");
@@ -285,31 +249,32 @@ export function renderHeatmapOverlay(targetCanvas, baseCanvas, heatmap, hmW, hmH
   ctx.restore();
 }
 
-export function classifyRiskBand(score, mode) {
-  if (mode === "onnx") {
-    if (score >= 0.025) return { level: "high", label: "Tinggi / Rujuk Evaluasi" };
-    if (score >= 0.004) return { level: "mid", label: "Sedang / Pantau Berkala" };
-    return { level: "low", label: "Rendah (Skor Klinis Terkalibrasi)" };
-  }
-  if (score >= 0.55) return { level: "high", label: "Kontras & Asimetri Tinggi (Preview)" };
-  if (score >= 0.32) return { level: "mid", label: "Variasi Sedang (Preview)" };
-  return { level: "low", label: "Ciri Visual Stabil (Preview)" };
+
+function scoreText(value) {
+  if (!Number.isFinite(value)) return "—";
+  if (value>0 && value<.00001) return "<0,00001";
+  if (value<1 && value>.99999) return ">0,99999";
+  return value.toFixed(5).replace(".",",");
 }
-
-export function computeUglyDucklingStats(items) {
-  const scores = items.map((item) => item.result.score);
-  const n = scores.length;
-  const mean = scores.reduce((a, b) => a + b, 0) / Math.max(1, n);
-  const variance = scores.reduce((acc, s) => acc + (s - mean) ** 2, 0) / Math.max(1, n);
-  const std = Math.sqrt(variance);
-
-  const enriched = items.map((item) => {
-    const zScore = (item.result.score - mean) / Math.max(std, 1e-4);
-    const rankCount = scores.filter((s) => s <= item.result.score).length;
-    const pctRank = (rankCount / Math.max(1, n)) * 100;
-    return { ...item, zScore, pctRank };
-  });
-
-  enriched.sort((a, b) => b.zScore - a.zScore);
-  return { mean, std, rankedItems: enriched };
+function statistics(rows) {
+  const n=rows.length;
+  const average=rows.reduce((a,b)=>a+b.score,0)/n;
+  const sd=Math.sqrt(rows.reduce((sum,b)=>sum+(b.score-average)**2,0)/n);
+  if(n<3||!sd||new Set(rows.map(row=>scoreText(row.score))).size<2) return [];
+  return rows.map(row=>({
+    label:row.label,
+    z:(row.score-average)/sd,
+    pct:100*rows.filter(other=>other.score<=row.score).length/n
+  }));
 }
+function compareScores(items) {
+  const sorted=[...items].sort((a,b)=>b.score-a.score);
+  const labels=sorted.map(row=>scoreText(row.score));
+  return {
+    sorted,
+    tied:labels[0]===labels[1],
+    allEqual:new Set(labels).size===1
+  };
+}
+Object.assign(window.Derma,{loadModel, pixelSummary, infer, renderHeatmapOverlay, scoreText, compareScores, statistics, recalibratePriorOdds});
+})();
