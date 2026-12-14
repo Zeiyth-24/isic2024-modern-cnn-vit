@@ -2,7 +2,10 @@
 
 An end-to-end medical computer vision and multimodal tabular-vision pipeline built on the **ISIC 2024 SLICE-3D dataset** (**401,059 skin lesion crops + 3D-TBP clinical metadata**, extreme class imbalance at **0.098% prevalence** / 393 malignant cases). Covers controlled architectural ablations, full 5-fold patient-grouped Vision OOF with 8× Dihedral TTA, multimodal patient-relative **"Ugly Duckling"** GBDT stacking, SHAP/Grad-CAM interpretability, OOF isotonic probability calibration, and a zero-server browser **ONNX Web Runtime + Pixel Review** web application (**DermaTriage**).
 
-**Live Browser Demo (DermaTriage — ONNX Web Runtime + Pixel Review):** [https://dermatriage.vercel.app](https://dermatriage.vercel.app) | **Full Web Walkthrough:** [`docs/WEB_APP_WALKTHROUGH.md`](docs/WEB_APP_WALKTHROUGH.md)
+**Live Browser Demo (DermaTriage — Research Prototype, Not for Diagnosis):** [https://dermatriage.vercel.app](https://dermatriage.vercel.app) | **Full Web Walkthrough:** [`docs/WEB_APP_WALKTHROUGH.md`](docs/WEB_APP_WALKTHROUGH.md)
+
+> [!WARNING]
+> **Research Prototype Only — Not for Medical Diagnosis:** Both this repository and the live **DermaTriage** web app are academic research prototypes created for study and portfolio demonstration. They are **not** a medical device, do **not** diagnose skin cancer, and must **not** be used for clinical decisions, referrals, or treatment. Always consult a qualified dermatologist for any skin concern.
 
 ---
 
@@ -76,15 +79,16 @@ Dermatologists rarely diagnose a lesion in isolation; they compare it against th
 
 ---
 
-## DermaTriage — Zero-Server Browser Web App (ONNX Web Runtime + Pixel Review)
+## DermaTriage — Research Prototype Web App (ONNX Web Runtime + Pixel Review)
 
-The `web/` directory ships **DermaTriage**, a static Progressive Web App deployed at **[dermatriage.vercel.app](https://dermatriage.vercel.app)**:
+The `web/` directory ships **DermaTriage**, a static **research prototype** Progressive Web App deployed at **[dermatriage.vercel.app](https://dermatriage.vercel.app)** (**strictly for academic exploration — not for medical diagnosis**):
 - **100% Client-Side ONNX Inference:** Runs **`B3_mobilenetv4_conv_s`** (`mobilenetv4_conv_small`, `9.5 MB` ONNX, `224 × 224` input, ~`23 ms` WASM inference) via ONNX Runtime Web `1.20.1` — zero backend GPU cost, and user images never leave the browser.
-- **Prior-Odds Recalibration & Honest Scope:** Shifts raw logits from the balanced training prior (`train_prior = 0.0323`) to the ISIC 2024 base prevalence (`true_prior = 0.00098`) and explicitly distinguishes this lightweight single-fold browser model from the offline Stage 3 multimodal GBDT ensemble (`0.1757 pAUC`).
+- **Prior-Odds Recalibration & Honest Scope:** Shifts raw logits from the balanced training prior (`train_prior = 0.0323`) to the ISIC 2024 base prevalence (`true_prior = 0.00098`) and explicitly distinguishes this lightweight single-fold browser model from the offline Stage 3 multimodal GBDT ensemble (`0.1757 pAUC`). Displayed `0–1` scores are relative research outputs, **not** individual cancer probabilities.
 - **Intentional CAM Disablement (`960` vs. `1,280` Channels):** Native CAM is disabled because the exported `960`-channel feature map does not align with the post-projection `1,280`-weight classification head. Instead, DermaTriage provides an independent pixel-contrast overlay (`Kontras piksel, bukan CAM`) and 4 pixel indicators explicitly separated from neural model scores.
 - **Three Workspaces + Client-Side Export:** Single-lesion review (`Pemeriksaan`) with quality checks, human framing confirmation, documentation-only clinical notes, and local **PDF / PNG** report export; intra-patient comparison (`Bandingkan lesi`, 2–6 lesions with descriptive Z-scores & percentiles); longitudinal side-by-side review (`Perkembangan`); and an in-app model transparency dialog (`Tentang model`).
 
-> **Demo Sample Safety Note:** All live UI screenshots below use **verified benign (`Benign (0)`) ISIC 2024 SLICE-3D lesion samples** (`patient_id=IP_0023586`) for safe, non-misleading interface documentation.
+> [!NOTE]
+> **Research Prototype & Benign Demo Samples:** DermaTriage is a non-diagnostic research prototype; its scores must never be interpreted as a medical diagnosis. All live UI screenshots below use **verified benign (`Benign (0)`) ISIC 2024 SLICE-3D lesion samples** (`patient_id=IP_0023586`) for safe, non-misleading interface documentation.
 
 ### Single-Lesion ONNX Analysis (`0,00016` on Benign Sample) & Independent Pixel Contrast Map
 ![DermaTriage Single-Lesion ONNX Analysis](docs/screenshots/02_single_analysis_result.png)
