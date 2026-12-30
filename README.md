@@ -1,37 +1,29 @@
 # ISIC 2024 SLICE-3D: Modern CNN, Vision Transformer & Multimodal "Ugly Duckling" Skin Cancer Detection
 
-An end-to-end medical computer vision and multimodal tabular-vision pipeline built on the **ISIC 2024 SLICE-3D dataset** (**401,059 skin lesion crops + 3D-TBP clinical metadata**, extreme class imbalance at **0.098% prevalence** / 393 malignant cases). Covers controlled architectural ablations, full 5-fold patient-grouped Vision OOF with 8× Dihedral TTA, multimodal patient-relative **"Ugly Duckling"** GBDT stacking, SHAP/Grad-CAM interpretability, OOF isotonic probability calibration, and a zero-server browser **ONNX Web Runtime + Pixel Review** web application (**DermaTriage**). The project also includes an offline Android prototype for reviewing photos and recording observations on ARM64 devices.
-
-**Live Browser Demo (DermaTriage — Research Prototype, Not for Diagnosis):** [https://dermatriage.vercel.app](https://dermatriage.vercel.app) | **Full Web Walkthrough:** [`docs/WEB_APP_WALKTHROUGH.md`](docs/WEB_APP_WALKTHROUGH.md)
-
-**Android v0.5** · [Source and build guide](DermaTriageAndroid/README.md) · [All nine emulator screenshots](DermaTriageAndroid/screenshots/)
+An end-to-end medical computer vision and multimodal tabular-vision pipeline built on the **ISIC 2024 SLICE-3D dataset** (**401,059 skin lesion crops + 3D-TBP clinical metadata**, extreme class imbalance at **0.098% prevalence** / 393 malignant cases). Covers controlled architectural ablations, full 5-fold patient-grouped Vision OOF with 8× Dihedral TTA, multimodal patient-relative **"Ugly Duckling"** GBDT stacking, SHAP/Grad-CAM interpretability, OOF isotonic probability calibration, and a zero-server browser **ONNX Web Runtime + Pixel Review** web application (**DermaTriage**).
 
 > [!WARNING]
-> **Research Prototype Only — Not for Medical Diagnosis:** The models, live web app, and offline Android app are academic research prototypes created for study and portfolio demonstration. They are **not** a medical device, do **not** diagnose skin cancer, and must **not** be used for clinical decisions, referrals, or treatment. Always consult a qualified dermatologist for any skin concern.
+> **Research use only.** The models and apps are academic prototypes. Do not use them for diagnosis, referrals, treatment, or other clinical decisions. Consult a qualified dermatologist about skin concerns.
 
 ---
 
 ## DermaTriage Android v0.5
 
-Review one or two photos offline, compare them with synchronized zoom, and add optional notes before viewing the results. The Indonesian interface keeps raw scores in **Mode teknis**.
+Compare photos offline, record optional observations by date, and review a summary for each photo. Only the image is used for inference. The Android app runs MobileNetV4 independently of the multimodal research pipeline below.
 
 | Choose photos | Record observations | Review the summary |
 | :---: | :---: | :---: |
 | ![Photo guide and sample selection](DermaTriageAndroid/screenshots/v05-01-Beranda.png) | ![Optional observations for each photo](DermaTriageAndroid/screenshots/v05-02-Catatan.png) | ![Sample results and simulated notes](DermaTriageAndroid/screenshots/v05-08-Ringkasan.png) |
 
-- **Foto and Bandingkan** — Import local JPG or PNG files or try the two bundled examples. The guide covers focus, lighting, and framing. Image quality is checked manually.
-- **Catatan** — Record symmetry, [border shape](DermaTriageAndroid/screenshots/v05-03-Tepi.png), texture, color variation, relative darkness, [surrounding skin](DermaTriageAndroid/screenshots/v05-05-Kulit-Sekitar.png), changes, and symptoms. Add [dated notes](DermaTriageAndroid/screenshots/v05-06-Tanggal.png) to the [observation history](DermaTriageAndroid/screenshots/v05-04-Riwayat.png) or [skip the form](DermaTriageAndroid/screenshots/v05-07-Lewati.png). Notes follow the photo when [positions are swapped](DermaTriageAndroid/screenshots/v05-09-Tukar.png) and disappear when the session ends.
-- **Hasil** — Review each image alongside its notes. The examples come from separate [PAD-UFES-20](https://doi.org/10.17632/zr7vgbcyr2.1) cases (Pacheco et al., [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Biopsy labels come from the dataset. Example notes and measurements are fictional.
+[Android build guide, limitations and sample credits](DermaTriageAndroid/README.md) · [All nine screenshots](DermaTriageAndroid/screenshots/)
 
-**Model scope.** ONNX Runtime runs MobileNetV4 on a 224 × 224 center crop on the device. The app requests no internet permission. Notes and dated changes are for review only and do not affect inference. The multimodal results below describe separate research experiments. The Android score is uncalibrated and cannot be interpreted as a patient's cancer probability.
-
-**Test coverage.** The sample workflow ran on an Android 10 ARM64 emulator with 2 GB RAM. Physical-device performance and clinical use in Indonesia remain unvalidated. The current native libraries are incompatible with devices using 16 KB memory pages.
+**Web version** · [Open the browser demo](https://dermatriage.vercel.app) · [Web features and walkthrough](docs/WEB_APP_WALKTHROUGH.md)
 
 ---
 
 ## End-to-End Progression (`pAUC @ TPR >= 0.80`, Full 5-Fold Patient-Grouped OOF on 401,059 Images)
 
-ISIC 2024 evaluates models on **partial ROC-AUC above 80% sensitivity (`pAUC @ TPR >= 0.80`, theoretical max `0.2000`)** so improvements concentrate strictly in the clinically safe high-sensitivity triage regime.
+ISIC 2024 evaluates models on **partial ROC-AUC above 80% sensitivity (`pAUC @ TPR >= 0.80`, theoretical max `0.2000`)** to measure performance at high sensitivity.
 
 | Stage | Model / Pipeline | `pAUC @ TPR>=0.80` (95% CI) | AUROC | PR-AUC | Spec @ TPR 80% | Spec @ TPR 90% |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -99,31 +91,6 @@ Dermatologists rarely diagnose a lesion in isolation; they compare it against th
 
 ---
 
-## DermaTriage — Research Prototype Web App (ONNX Web Runtime + Pixel Review)
-
-The `web/` directory ships **DermaTriage**, a static **research prototype** Progressive Web App deployed at **[dermatriage.vercel.app](https://dermatriage.vercel.app)** (**strictly for academic exploration — not for medical diagnosis**):
-- **100% Client-Side ONNX Inference:** Runs **`B3_mobilenetv4_conv_s`** (`mobilenetv4_conv_small`, `9.5 MB` ONNX, `224 × 224` input, ~`23 ms` WASM inference) via ONNX Runtime Web `1.20.1` — zero backend GPU cost, and user images never leave the browser.
-- **Prior-Odds Recalibration & Honest Scope:** Shifts raw logits from the balanced training prior (`train_prior = 0.0323`) to the ISIC 2024 base prevalence (`true_prior = 0.00098`) and explicitly distinguishes this lightweight single-fold browser model from the offline Stage 3 multimodal GBDT ensemble (`0.1757 pAUC`). Displayed `0–1` scores are relative research outputs, **not** individual cancer probabilities.
-- **Intentional CAM Disablement (`960` vs. `1,280` Channels):** Native CAM is disabled because the exported `960`-channel feature map does not align with the post-projection `1,280`-weight classification head. Instead, DermaTriage provides an independent pixel-contrast overlay (`Kontras piksel, bukan CAM`) and 4 pixel indicators explicitly separated from neural model scores.
-- **Three Workspaces + Client-Side Export:** Single-lesion review (`Pemeriksaan`) with quality checks, human framing confirmation, documentation-only clinical notes, and local **PDF / PNG** report export; intra-patient comparison (`Bandingkan lesi`, 2–6 lesions with descriptive Z-scores & percentiles); longitudinal side-by-side review (`Perkembangan`); and an in-app model transparency dialog (`Tentang model`).
-
-> [!NOTE]
-> **Research Prototype & Benign Demo Samples:** DermaTriage is a non-diagnostic research prototype; its scores must never be interpreted as a medical diagnosis. All live UI screenshots below use **verified benign (`Benign (0)`) ISIC 2024 SLICE-3D lesion samples** (`patient_id=IP_0023586`) for safe, non-misleading interface documentation.
-
-### Single-Lesion ONNX Analysis (`0,00016` on Benign Sample) & Independent Pixel Contrast Map
-![DermaTriage Single-Lesion ONNX Analysis](docs/screenshots/02_single_analysis_result.png)
-
-![DermaTriage Independent Pixel Contrast Map — Not CAM](docs/screenshots/03_single_contrast_map.png)
-
-### Intra-Patient Comparison (4 Benign Lesions, `IP_0023586`) & Model Transparency Card
-![DermaTriage Multi-Lesion Comparison Workspace](docs/screenshots/05_compare_lesions_ranked.png)
-
-![DermaTriage Model Transparency Dialog](docs/screenshots/08_about_model_modal.png)
-
-> Complete 9-screenshot live walkthrough (home workspace, single-lesion ONNX analysis, pixel contrast map, 4-indicator detail modal, intra-patient Z-score/percentile statistics, longitudinal workspace, model card disclosures, and exported PNG research summary) is available in [`docs/WEB_APP_WALKTHROUGH.md`](docs/WEB_APP_WALKTHROUGH.md).
-
----
-
 ## Repository Structure
 
 ```text
@@ -166,10 +133,6 @@ isic2024-modern-cnn-vit/
    ```bash
    npx serve web
    ```
-
-4. To run the Android demo independently, follow the [Android build guide](DermaTriageAndroid/README.md). The macOS script uses the model and metadata already in `web/models/`, so no training run or Kaggle credentials are needed. It produces `DermaTriageAndroid/demo/DermaTriageTest.apk` for ARM64.
-
-> **Clinical Disclaimer:** The research pipeline and both DermaTriage apps are developed strictly for academic research and portfolio demonstration. They are **not** an approved medical device and must not be used for clinical diagnosis.
 
 ---
 
