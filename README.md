@@ -1,11 +1,31 @@
 # ISIC 2024 SLICE-3D: Modern CNN, Vision Transformer & Multimodal "Ugly Duckling" Skin Cancer Detection
 
-An end-to-end medical computer vision and multimodal tabular-vision pipeline built on the **ISIC 2024 SLICE-3D dataset** (**401,059 skin lesion crops + 3D-TBP clinical metadata**, extreme class imbalance at **0.098% prevalence** / 393 malignant cases). Covers controlled architectural ablations, full 5-fold patient-grouped Vision OOF with 8× Dihedral TTA, multimodal patient-relative **"Ugly Duckling"** GBDT stacking, SHAP/Grad-CAM interpretability, OOF isotonic probability calibration, and a zero-server browser **ONNX Web Runtime + Pixel Review** web application (**DermaTriage**).
+An end-to-end medical computer vision and multimodal tabular-vision pipeline built on the **ISIC 2024 SLICE-3D dataset** (**401,059 skin lesion crops + 3D-TBP clinical metadata**, extreme class imbalance at **0.098% prevalence** / 393 malignant cases). Covers controlled architectural ablations, full 5-fold patient-grouped Vision OOF with 8× Dihedral TTA, multimodal patient-relative **"Ugly Duckling"** GBDT stacking, SHAP/Grad-CAM interpretability, OOF isotonic probability calibration, and a zero-server browser **ONNX Web Runtime + Pixel Review** web application (**DermaTriage**). The project also includes an offline Android prototype for reviewing photos and recording observations on ARM64 devices.
 
 **Live Browser Demo (DermaTriage — Research Prototype, Not for Diagnosis):** [https://dermatriage.vercel.app](https://dermatriage.vercel.app) | **Full Web Walkthrough:** [`docs/WEB_APP_WALKTHROUGH.md`](docs/WEB_APP_WALKTHROUGH.md)
 
+**Android v0.5** · [Source and build guide](DermaTriageAndroid/README.md) · [All nine emulator screenshots](DermaTriageAndroid/screenshots/)
+
 > [!WARNING]
-> **Research Prototype Only — Not for Medical Diagnosis:** Both this repository and the live **DermaTriage** web app are academic research prototypes created for study and portfolio demonstration. They are **not** a medical device, do **not** diagnose skin cancer, and must **not** be used for clinical decisions, referrals, or treatment. Always consult a qualified dermatologist for any skin concern.
+> **Research Prototype Only — Not for Medical Diagnosis:** The models, live web app, and offline Android app are academic research prototypes created for study and portfolio demonstration. They are **not** a medical device, do **not** diagnose skin cancer, and must **not** be used for clinical decisions, referrals, or treatment. Always consult a qualified dermatologist for any skin concern.
+
+---
+
+## DermaTriage Android v0.5
+
+Review one or two photos offline, compare them with synchronized zoom, and add optional notes before viewing the results. The Indonesian interface keeps raw scores in **Mode teknis**.
+
+| Choose photos | Record observations | Review the summary |
+| :---: | :---: | :---: |
+| ![Photo guide and sample selection](DermaTriageAndroid/screenshots/v05-01-Beranda.png) | ![Optional observations for each photo](DermaTriageAndroid/screenshots/v05-02-Catatan.png) | ![Sample results and simulated notes](DermaTriageAndroid/screenshots/v05-08-Ringkasan.png) |
+
+- **Foto and Bandingkan** — Import local JPG or PNG files or try the two bundled examples. The guide covers focus, lighting, and framing. Image quality is checked manually.
+- **Catatan** — Record symmetry, [border shape](DermaTriageAndroid/screenshots/v05-03-Tepi.png), texture, color variation, relative darkness, [surrounding skin](DermaTriageAndroid/screenshots/v05-05-Kulit-Sekitar.png), changes, and symptoms. Add [dated notes](DermaTriageAndroid/screenshots/v05-06-Tanggal.png) to the [observation history](DermaTriageAndroid/screenshots/v05-04-Riwayat.png) or [skip the form](DermaTriageAndroid/screenshots/v05-07-Lewati.png). Notes follow the photo when [positions are swapped](DermaTriageAndroid/screenshots/v05-09-Tukar.png) and disappear when the session ends.
+- **Hasil** — Review each image alongside its notes. The examples come from separate [PAD-UFES-20](https://doi.org/10.17632/zr7vgbcyr2.1) cases (Pacheco et al., [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Biopsy labels come from the dataset. Example notes and measurements are fictional.
+
+**Model scope.** ONNX Runtime runs MobileNetV4 on a 224 × 224 center crop on the device. The app requests no internet permission. Notes and dated changes are for review only and do not affect inference. The multimodal results below describe separate research experiments. The Android score is uncalibrated and cannot be interpreted as a patient's cancer probability.
+
+**Test coverage.** The sample workflow ran on an Android 10 ARM64 emulator with 2 GB RAM. Physical-device performance and clinical use in Indonesia remain unvalidated. The current native libraries are incompatible with devices using 16 KB memory pages.
 
 ---
 
@@ -119,6 +139,10 @@ isic2024-modern-cnn-vit/
 ├── docs/
 │   ├── WEB_APP_WALKTHROUGH.md                           # 9-screenshot live DermaTriage UI walkthrough & technical disclosures
 │   └── screenshots/                                     # Verified desktop (1440x900) live web screenshots & exported PNG report
+├── DermaTriageAndroid/                                  # Offline Android research prototype (v0.5)
+│   ├── app/src/main/                                    # Kotlin UI, per-photo notes and sample assets
+│   ├── build-local.sh                                   # macOS debug build using web/models
+│   └── screenshots/                                     # Android emulator walkthrough
 ├── web/                                                 # Deployable DermaTriage PWA (ONNX Runtime Web + Pixel Review)
 │   └── models/isic2024_vision.onnx                      # Trained MobileNetV4-Conv-S ONNX weights (9.5 MB)
 ├── results/
@@ -143,7 +167,9 @@ isic2024-modern-cnn-vit/
    npx serve web
    ```
 
-> **Clinical Disclaimer:** This repository and live web prototype are developed strictly for academic research and portfolio demonstration. They are **not** an approved medical device and must not be used for clinical diagnosis.
+4. To run the Android demo independently, follow the [Android build guide](DermaTriageAndroid/README.md). The macOS script uses the model and metadata already in `web/models/`, so no training run or Kaggle credentials are needed. It produces `DermaTriageAndroid/demo/DermaTriageTest.apk` for ARM64.
+
+> **Clinical Disclaimer:** The research pipeline and both DermaTriage apps are developed strictly for academic research and portfolio demonstration. They are **not** an approved medical device and must not be used for clinical diagnosis.
 
 ---
 
