@@ -9,7 +9,20 @@ An end-to-end medical computer vision and multimodal tabular-vision pipeline bui
 
 ## DermaTriage Android v0.5
 
-Compare photos offline, record optional observations by date, and review a summary for each photo. Only the image is used for inference. The Android app runs MobileNetV4 independently of the multimodal research pipeline below.
+**Works offline after installation.** The APK bundles MobileNetV4 and runs inference on the device’s CPU. It requests no internet permission and needs no model download or remote server. You can compare local photos, record dated observations and review the results without a connection. Only the image is used for inference.
+
+### Device compatibility
+
+| Component | Android v0.5 |
+| --- | --- |
+| Operating system | Android 9 (API 28) is the minimum declared by the APK. |
+| Processor | 64-bit ARM Android (`arm64-v8a`). No dedicated GPU or NPU is required. |
+| Download size | About 17.4 MiB for the debug APK, including the model. Installation requires additional space. |
+| Compatibility limit | The bundled native libraries do not support devices with 16 KB memory pages. |
+
+**Tested on an emulator** running Android 10 (API 29) with 4 virtual ARM64 cores, 2 GB RAM and a 720 × 1280 display. The sample workflow ran on this configuration. Physical phones have not been benchmarked, and minimum RAM and CPU core counts have not been established.
+
+### Sample workflow
 
 | Choose photos | Record observations | Review the summary |
 | :---: | :---: | :---: |
